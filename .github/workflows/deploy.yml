@@ -1,0 +1,56 @@
+# Builds and publishes the AI Hub.
+# Runs: every time you change a file, every morning at 06:15 UK time (winter),
+# and whenever you press "Run workflow" on the Actions tab.
+name: Build and deploy AI Hub
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "15 6 * * *" # times are UTC
+  workflow_dispatch:
+
+# Least privilege: this robot can read the code and publish the site, nothing else.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Fetch latest AI news (calls the feed APIs)
+        run: node scripts/fetch-news.js
+        continue-on-error: true # if feeds fail, still publish the site
+
+      - name: Collect only the files the website needs
+        run: |
+          mkdir _site
+          cp index.html styles.css app.js content.js _site/
+          cp -r data _site/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v4
