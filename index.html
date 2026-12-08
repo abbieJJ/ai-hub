@@ -13,7 +13,9 @@
       <h1>AI Hub</h1>
       <p class="lede">Trends, a daily quiz, good habits, events and reads, all in one place.</p>
       <nav>
-        <a href="#trends">Trends</a>
+        <a href="#headlines">Headlines</a>
+        <a href="#trends">Picks</a>
+        <a href="#buzz">Buzz</a>
         <a href="#quiz">Daily quiz</a>
         <a href="#practices">Best practices</a>
         <a href="#events">Events</a>
@@ -23,9 +25,26 @@
   </header>
 
   <main class="wrap">
+    <section id="headlines">
+      <div class="section-head">
+        <h2>Latest AI headlines</h2>
+        <span class="pill" id="headlines-status">Loading…</span>
+      </div>
+      <ul class="headlines" id="headlines-list"></ul>
+    </section>
+
     <section id="trends">
-      <h2>Latest trends</h2>
+      <h2>Editor's picks</h2>
       <div class="grid" id="trends-list"></div>
+    </section>
+
+    <section id="buzz">
+      <div class="section-head">
+        <h2>Community buzz</h2>
+        <span class="pill" id="buzz-status">Loading…</span>
+      </div>
+      <p class="sub">Most-discussed AI stories on Hacker News this week. Fetched live from a public API each time you open the page.</p>
+      <ul class="headlines" id="buzz-list"></ul>
     </section>
 
     <section id="quiz">

@@ -127,4 +127,105 @@
   }
 
   renderQuestion();
+
+  // ============================================================
+  // STEP 2: APIs
+  // ============================================================
+
+  // Data from outside is UNTRUSTED. As well as escaping text (esc),
+  // only allow normal web links, never "javascript:" links that could run code.
+  const safeUrl = (u) => (/^https?:\/\//i.test(String(u)) ? u : "#");
+
+  const timeAgo = (iso) => {
+    const hrs = Math.round((Date.now() - Date.parse(iso)) / 3600000);
+    if (hrs < 1) return "just now";
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.round(hrs / 24);
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  };
+
+  function setStatus(id, text, warn) {
+    const el = $(id);
+    el.textContent = text;
+    el.classList.toggle("warn", !!warn);
+  }
+
+  // ---- Part B: headlines collected every morning by the GitHub Action ----
+  // This is a request to OUR OWN file, data/news.json, which the robot wrote.
+  async function loadHeadlines() {
+    const list = $("headlines-list");
+    try {
+      const res = await fetch("data/news.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if (!data.items || data.items.length === 0) {
+        setStatus("headlines-status", "Waiting for first update", true);
+        list.innerHTML = `<li class="note">No headlines yet. They appear after the daily update runs on GitHub (see STEP2.md).</li>`;
+        return;
+      }
+      setStatus("headlines-status", "Updated " + timeAgo(data.generatedAt));
+      list.innerHTML = data.items
+        .map(
+          (i) => `
+          <li>
+            <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">${esc(i.title)}</a>
+            <div class="meta"><span class="tag">${esc(i.source)}</span><span>${timeAgo(i.date)}</span></div>
+          </li>`
+        )
+        .join("");
+    } catch (err) {
+      // Most common cause: opening index.html straight from your computer.
+      // Browsers block pages opened as files from reading other files.
+      setStatus("headlines-status", "Unavailable", true);
+      list.innerHTML = `<li class="note">Headlines only load when the site is online (not when opened as a file on your computer).</li>`;
+      console.log("Headlines failed:", err);
+    }
+  }
+
+  // ---- Part A: live call to a public API, straight from the browser ----
+  // Hacker News search API (by Algolia). Free, no key needed, and it
+  // allows browsers on other sites to call it (it sends a CORS header).
+  async function loadBuzz() {
+    const list = $("buzz-list");
+    const weekAgo = Math.floor(Date.now() / 1000) - 7 * 86400;
+    const url =
+      "https://hn.algolia.com/api/v1/search?" +
+      new URLSearchParams({
+        query: "AI",
+        tags: "story",
+        numericFilters: `created_at_i>${weekAgo},points>50`,
+        hitsPerPage: "20",
+      });
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status); // e.g. 429 = too many requests (rate limit)
+      const data = await res.json();
+      const hits = (data.hits || [])
+        .filter((h) => h.title)
+        .sort((a, b) => (b.num_comments || 0) - (a.num_comments || 0))
+        .slice(0, 6);
+      if (!hits.length) throw new Error("No results");
+      setStatus("buzz-status", "Live");
+      list.innerHTML = hits
+        .map((h) => {
+          const discuss = `https://news.ycombinator.com/item?id=${encodeURIComponent(h.objectID)}`;
+          return `
+          <li>
+            <a href="${esc(safeUrl(h.url || discuss))}" target="_blank" rel="noopener">${esc(h.title)}</a>
+            <div class="meta">
+              <span>${Number(h.points) || 0} points</span>·
+              <a href="${esc(discuss)}" target="_blank" rel="noopener" style="font-weight:400;color:inherit">${Number(h.num_comments) || 0} comments</a>
+            </div>
+          </li>`;
+        })
+        .join("");
+    } catch (err) {
+      setStatus("buzz-status", "Unavailable", true);
+      list.innerHTML = `<li class="note">Couldn't reach the Hacker News API right now. Try refreshing later.</li>`;
+      console.log("Buzz failed:", err);
+    }
+  }
+
+  loadHeadlines();
+  loadBuzz();
 })();
