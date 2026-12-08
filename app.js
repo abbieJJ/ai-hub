@@ -226,6 +226,5 @@
     }
   }
 
-  loadHeadlines();
   loadBuzz();
 })();
