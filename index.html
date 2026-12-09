@@ -6,12 +6,71 @@
   <title>AI Hub</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="locked">
+  <!-- ======================= SIGN-IN SCREENS ======================= -->
+  <div id="auth" class="auth">
+    <div class="auth-card">
+      <p class="eyebrow dark">Internal · Learning project</p>
+      <h1 class="auth-title">AI Hub</h1>
+
+      <div id="auth-loading"><p class="muted">Checking your sign-in…</p></div>
+
+      <div id="auth-config" hidden>
+        <p class="muted">The database isn't connected. Check <code>config.js</code>.</p>
+      </div>
+
+      <form id="login-form" hidden autocomplete="on">
+        <h2>Sign in</h2>
+        <label for="login-email">Email</label>
+        <input id="login-email" type="email" autocomplete="username" required />
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" autocomplete="current-password" required />
+        <button class="btn wide" type="submit">Sign in</button>
+        <p class="form-msg" id="login-msg"></p>
+        <p class="small muted">Accounts are created by an admin. There's no public sign-up.</p>
+      </form>
+
+      <form id="enrol-form" hidden autocomplete="off">
+        <h2>Set up two-step sign-in</h2>
+        <p class="muted">Everyone needs this. It means a stolen password alone can't get into your account.</p>
+        <ol class="steps">
+          <li>Open an authenticator app on your phone (Microsoft Authenticator, Google Authenticator or similar).</li>
+          <li>Add an account and scan this code:</li>
+        </ol>
+        <div class="qr" id="enrol-qr">Loading…</div>
+        <details class="small"><summary>Can't scan? Enter this key instead</summary><code id="enrol-secret"></code></details>
+        <label for="enrol-code">3. Type the 6-digit code the app shows</label>
+        <input id="enrol-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required />
+        <button class="btn wide" type="submit">Turn on two-step sign-in</button>
+        <p class="form-msg" id="enrol-msg"></p>
+        <button class="link signout" type="button">Sign out</button>
+      </form>
+
+      <form id="verify-form" hidden autocomplete="off">
+        <h2>Enter your code</h2>
+        <p class="muted">Open your authenticator app and type the 6-digit code for AI Hub.</p>
+        <label for="verify-code">Code</label>
+        <input id="verify-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required />
+        <button class="btn wide" type="submit">Continue</button>
+        <p class="form-msg" id="verify-msg"></p>
+        <button class="link signout" type="button">Sign out</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================= THE HUB ======================= -->
   <header class="hero">
     <div class="wrap">
-      <p class="eyebrow">Internal · Learning project</p>
+      <div class="topbar">
+        <p class="eyebrow">Internal · Learning project</p>
+        <div class="account" id="account" hidden>
+          <span id="account-name"></span>
+          <span class="role-pill" id="account-role"></span>
+          <button class="chip" id="account-toggle" type="button">Account</button>
+        </div>
+      </div>
       <h1>AI Hub</h1>
-      <p class="lede">Trends, a daily quiz, good habits, events and reads, all in one place.</p>
+      <p class="lede">Picks, a daily quiz, good habits, events and reads, all in one place.</p>
       <nav>
         <a href="#trends">Picks</a>
         <a href="#buzz">Buzz</a>
@@ -19,9 +78,33 @@
         <a href="#practices">Best practices</a>
         <a href="#events">Events</a>
         <a href="#reads">Reads</a>
+        <a href="#admin" id="nav-admin" hidden>Admin</a>
       </nav>
     </div>
   </header>
+
+  <!-- Account panel -->
+  <div class="wrap">
+    <div class="card account-panel" id="account-panel" hidden>
+      <form id="name-form" class="inline-form">
+        <label for="name-input">Display name (shown on the leaderboard)</label>
+        <div class="save-row">
+          <input id="name-input" maxlength="20" required />
+          <button class="btn" type="submit">Save name</button>
+        </div>
+        <p class="form-msg" id="name-msg"></p>
+      </form>
+      <form id="password-form" class="inline-form" autocomplete="off">
+        <label for="new-password">New password (at least 12 characters)</label>
+        <div class="save-row">
+          <input id="new-password" type="password" autocomplete="new-password" minlength="12" required />
+          <button class="btn" type="submit">Change password</button>
+        </div>
+        <p class="form-msg" id="password-msg"></p>
+      </form>
+      <button class="btn secondary signout" type="button">Sign out</button>
+    </div>
+  </div>
 
   <main class="wrap">
     <section id="trends">
@@ -69,16 +152,50 @@
       <h2>Suggested reads</h2>
       <div class="grid" id="reads-list"></div>
     </section>
+
+    <!-- Only shown to editors and admins. Hiding it is just tidiness:
+         the DATABASE is what actually stops viewers using it. -->
+    <section id="admin" hidden>
+      <h2>Admin</h2>
+      <div class="admin-grid">
+        <div class="card">
+          <h3>Add an editor's pick</h3>
+          <form id="pick-form" class="stack" autocomplete="off">
+            <label for="pick-title">Title</label>
+            <input id="pick-title" maxlength="120" required />
+            <label for="pick-summary">Why it matters (one or two sentences)</label>
+            <textarea id="pick-summary" maxlength="400" rows="3" required></textarea>
+            <div class="two">
+              <div><label for="pick-tag">Tag</label><input id="pick-tag" maxlength="20" placeholder="e.g. Commercial" required /></div>
+              <div><label for="pick-link">Link (https://…)</label><input id="pick-link" type="url" required /></div>
+            </div>
+            <button class="btn" type="submit">Add pick</button>
+            <p class="form-msg" id="pick-msg"></p>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Picks added through this page</h3>
+          <ul class="admin-list" id="pick-list"></ul>
+        </div>
+        <div class="card" id="users-card" hidden>
+          <h3>People and roles <span class="small muted">(admins only)</span></h3>
+          <p class="small muted">Viewer: quiz and leaderboard. Editor: also manages picks. Admin: also changes roles. New accounts are created in Supabase.</p>
+          <ul class="admin-list" id="user-list"></ul>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="wrap">
-    <p>Content last updated <span id="updated"></span>. Trends and events link to their original sources. Check details before booking.</p>
+    <p>Content last updated <span id="updated"></span>. Picks and events link to their original sources. Check details before booking.</p>
   </footer>
 
   <!-- Supabase's official browser library (loaded from a public CDN) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="content.js"></script>
+  <script src="auth.js"></script>
   <script src="app.js"></script>
+  <script src="admin.js"></script>
 </body>
 </html>
