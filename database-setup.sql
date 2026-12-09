@@ -41,6 +41,15 @@ create policy "Anyone can add a score for today"
   to anon, authenticated
   with check (quiz_date = current_date);
 
+-- 5. RETENTION: delete scores after 30 days (data minimisation, GDPR)
+--    Runs every night at 03:00 UTC inside Supabase.
+--    Needs Cron switched on first: Integrations -> Cron -> Enable.
+select cron.schedule(
+  'delete-old-quiz-scores',
+  '0 3 * * *',
+  $$ delete from public.quiz_scores where quiz_date < current_date - 30 $$
+);
+
 -- There are deliberately NO update or delete policies,
 -- so nobody can change or remove a score through the API.
 -- You (the owner) can still do it from the Supabase dashboard.
