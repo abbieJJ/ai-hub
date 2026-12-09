@@ -121,9 +121,106 @@
     box.innerHTML = `
       <p class="progress">Today's score</p>
       <p class="score">${score} / ${todays.length}</p>
-      <p class="explain">New questions tomorrow. (In step 3 we'll save scores to a database for a leaderboard.)</p>
-      <button class="btn" id="again">Try again</button>`;
+      <div id="save-area">${saveAreaHtml()}</div>
+      <button class="btn secondary" id="again">Try again</button>`;
     $("again").addEventListener("click", () => { idx = 0; score = 0; renderQuestion(); });
+    const form = $("save-form");
+    if (form) form.addEventListener("submit", onSave);
+  }
+
+  // ============================================================
+  // STEP 3: DATABASE (Supabase)
+  // ============================================================
+  // config.js holds the project address and the PUBLISHABLE key. Both are
+  // public by design: anyone can see them in the page source. What protects
+  // the data is Row Level Security inside the database (database-setup.sql).
+  const CFG = window.HUB_CONFIG || {};
+  const dbReady =
+    !!window.supabase &&
+    /^https:\/\//.test(CFG.supabaseUrl || "") &&
+    !!CFG.supabaseKey && !/PASTE/.test(CFG.supabaseKey);
+  const db = dbReady ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey) : null;
+
+  // Same rule as the database enforces. Checking here is just for a friendly
+  // message. The database check is the one that actually protects you.
+  const NAME_RULE = /^[A-Za-z0-9 .'-]{2,20}$/;
+
+  // Remembers in THIS browser that you've already saved today.
+  // A convenience only: anyone can clear it. Real limits come with logins (step 4).
+  const savedKey = "aihub-saved-" + today;
+  const alreadySaved = () => { try { return localStorage.getItem(savedKey) === "1"; } catch (e) { return false; } };
+  const markSaved = () => { try { localStorage.setItem(savedKey, "1"); } catch (e) {} };
+
+  function saveAreaHtml() {
+    if (!db) return `<p class="explain">Leaderboard not connected yet. See STEP3.md.</p>`;
+    if (alreadySaved()) return `<p class="explain">✔ Your score for today is on the leaderboard.</p>`;
+    return `
+      <form id="save-form" class="save-form" autocomplete="off">
+        <label for="nickname">Add your score to today's leaderboard</label>
+        <div class="save-row">
+          <input id="nickname" maxlength="20" placeholder="Nickname" required />
+          <button class="btn" type="submit">Save</button>
+        </div>
+        <p class="privacy">Use a nickname, not your full name. Anyone with the link can see the leaderboard.</p>
+        <p class="form-msg" id="form-msg"></p>
+      </form>`;
+  }
+
+  async function onSave(e) {
+    e.preventDefault();
+    const input = $("nickname");
+    const msg = $("form-msg");
+    const btn = e.target.querySelector("button");
+    const name = input.value.trim();
+    if (!NAME_RULE.test(name)) {
+      msg.textContent = "2–20 characters: letters, numbers, spaces and . ' - only.";
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    // This is the API call: an INSERT request to the quiz_scores table.
+    // We only send the name and score. The database fills in the date and time itself.
+    const { error } = await db.from("quiz_scores").insert({ display_name: name, score: score });
+    if (error) {
+      console.log("Save failed:", error);
+      msg.textContent =
+        error.code === "23514" ? "The database rejected that nickname or score." :
+        error.code === "42501" ? "The database refused permission. Check the setup steps." :
+        "Couldn't save just now. Please try again.";
+      btn.disabled = false;
+      btn.textContent = "Save";
+      return;
+    }
+    markSaved();
+    $("save-area").innerHTML = saveAreaHtml();
+    loadLeaderboard();
+  }
+
+  async function loadLeaderboard() {
+    const list = $("leaderboard");
+    if (!db) {
+      setStatus("board-status", "Not connected", true);
+      list.innerHTML = `<li class="note">Connect the database to switch this on (STEP3.md).</li>`;
+      return;
+    }
+    // This is a SELECT request: today's top 10, highest score first, earliest first on a tie.
+    const { data, error } = await db
+      .from("quiz_scores")
+      .select("display_name, score, created_at")
+      .eq("quiz_date", today)
+      .order("score", { ascending: false })
+      .order("created_at", { ascending: true })
+      .limit(10);
+    if (error) {
+      console.log("Leaderboard failed:", error);
+      setStatus("board-status", "Unavailable", true);
+      list.innerHTML = `<li class="note">Couldn't load the leaderboard.</li>`;
+      return;
+    }
+    setStatus("board-status", "Live");
+    list.innerHTML = data.length
+      ? data.map((r) => `<li><span class="who">${esc(r.display_name)}</span><span class="pts">${Number(r.score)} / ${PER_DAY}</span></li>`).join("")
+      : `<li class="note">No scores yet today. Be the first!</li>`;
   }
 
   renderQuestion();
@@ -148,38 +245,6 @@
     const el = $(id);
     el.textContent = text;
     el.classList.toggle("warn", !!warn);
-  }
-
-  // ---- Part B: headlines collected every morning by the GitHub Action ----
-  // This is a request to OUR OWN file, data/news.json, which the robot wrote.
-  async function loadHeadlines() {
-    const list = $("headlines-list");
-    try {
-      const res = await fetch("data/news.json", { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      if (!data.items || data.items.length === 0) {
-        setStatus("headlines-status", "Waiting for first update", true);
-        list.innerHTML = `<li class="note">No headlines yet. They appear after the daily update runs on GitHub (see STEP2.md).</li>`;
-        return;
-      }
-      setStatus("headlines-status", "Updated " + timeAgo(data.generatedAt));
-      list.innerHTML = data.items
-        .map(
-          (i) => `
-          <li>
-            <a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">${esc(i.title)}</a>
-            <div class="meta"><span class="tag">${esc(i.source)}</span><span>${timeAgo(i.date)}</span></div>
-          </li>`
-        )
-        .join("");
-    } catch (err) {
-      // Most common cause: opening index.html straight from your computer.
-      // Browsers block pages opened as files from reading other files.
-      setStatus("headlines-status", "Unavailable", true);
-      list.innerHTML = `<li class="note">Headlines only load when the site is online (not when opened as a file on your computer).</li>`;
-      console.log("Headlines failed:", err);
-    }
   }
 
   // ---- Part A: live call to a public API, straight from the browser ----
@@ -227,4 +292,5 @@
   }
 
   loadBuzz();
+  loadLeaderboard();
 })();

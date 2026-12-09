@@ -24,7 +24,6 @@
   </header>
 
   <main class="wrap">
-
     <section id="trends">
       <h2>Editor's picks</h2>
       <div class="grid" id="trends-list"></div>
@@ -44,7 +43,16 @@
         <h2>Daily quiz</h2>
         <span class="pill" id="quiz-date"></span>
       </div>
-      <div class="card quiz" id="quiz-box"></div>
+      <div class="quiz-row">
+        <div class="card quiz" id="quiz-box"></div>
+        <div class="card board">
+          <div class="board-head">
+            <h3>Today's leaderboard</h3>
+            <span class="pill" id="board-status">Loading…</span>
+          </div>
+          <ol class="leaderboard" id="leaderboard"></ol>
+        </div>
+      </div>
     </section>
 
     <section id="practices">
@@ -67,6 +75,9 @@
     <p>Content last updated <span id="updated"></span>. Trends and events link to their original sources. Check details before booking.</p>
   </footer>
 
+  <!-- Supabase's official browser library (loaded from a public CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
   <script src="content.js"></script>
   <script src="app.js"></script>
 </body>
