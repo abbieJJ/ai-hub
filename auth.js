@@ -71,11 +71,6 @@
   });
 
   // ---- 2a. First time: set up the authenticator app (TOTP) ----
-  const { data, error } = await db.auth.mfa.enroll({
-  factorType: "totp",
-  issuer: "AI Hub",
-  friendlyName: "AI Hub " + new Date().toISOString().slice(0, 16),
-});
   let enrolFactorId = null;
   async function startEnrol() {
     show("enrol-form");
@@ -88,6 +83,7 @@
     }
     const { data, error } = await db.auth.mfa.enroll({
       factorType: "totp",
+      issuer: "AI Hub", // the name shown in the authenticator app
       friendlyName: "AI Hub " + new Date().toISOString().slice(0, 16),
     });
     if (error) { $("enrol-qr").textContent = ""; return say("enrol-msg", "Couldn't start setup: " + error.message); }
@@ -198,5 +194,12 @@
     })
   );
 
-  route();
+  // If anything goes wrong checking a sign-in (e.g. the account was deleted),
+  // clear the old login and show the sign-in screen instead of hanging.
+  // "Fail safe": when unsure, fall back to the locked state.
+  route().catch(async (err) => {
+    console.log("Sign-in check failed:", err);
+    try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
+    show("login-form");
+  });
 })();
