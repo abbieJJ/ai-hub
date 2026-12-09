@@ -71,6 +71,11 @@
   });
 
   // ---- 2a. First time: set up the authenticator app (TOTP) ----
+  const { data, error } = await db.auth.mfa.enroll({
+  factorType: "totp",
+  issuer: "AI Hub",
+  friendlyName: "AI Hub " + new Date().toISOString().slice(0, 16),
+});
   let enrolFactorId = null;
   async function startEnrol() {
     show("enrol-form");
