@@ -37,10 +37,12 @@ jobs:
         run: node scripts/fetch-news.js
         continue-on-error: true
 
+      # Explicit allowlist: only these files are published.
+      # Add a file here when you add one to the site.
       - name: Collect only the files the website needs
         run: |
           mkdir _site
-      cp index.html styles.css app.js content.js config.js auth.js admin.js _site/
+          cp index.html styles.css app.js content.js config.js auth.js admin.js _site/
           cp -r data _site/
 
       - uses: actions/configure-pages@v5
