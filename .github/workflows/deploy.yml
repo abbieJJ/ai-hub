@@ -40,7 +40,7 @@ jobs:
       - name: Collect only the files the website needs
         run: |
           mkdir _site
-          cp index.html styles.css app.js content.js config.js _site/
+      cp index.html styles.css app.js content.js config.js auth.js admin.js _site/
           cp -r data _site/
 
       - uses: actions/configure-pages@v5
